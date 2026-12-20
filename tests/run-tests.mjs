@@ -42,7 +42,8 @@ assert.ok(csv.includes('"hello, world"'));
 // 4. Seed & Branding Integrity
 const s = seed();
 assert.ok(Array.isArray(s.rt) && s.rt.length >= 12);
-assert.equal(s.prefs.langName, 'Japanese');
+assert.equal(s.lg.cpp, 30);
+assert.equal(s.dg, 2);
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 assert.ok(html.includes('<title>KP — Personal Workspace</title>'));

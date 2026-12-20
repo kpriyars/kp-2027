@@ -5,10 +5,10 @@ import { uid, today } from './utils.js';
 const R = (g, n, s, e, cat = '') => ({ id: uid(), g, n, s, e, cat });
 
 export const LEARN_TRACKS = [
-  ['ai', 'AI/ML Study'],
-  ['py', 'Python Study'],
-  ['lang', 'Language Study'],
-  ['ds', 'DSA Study']
+  ['ai', 'AI/ML'],
+  ['py', 'Python'],
+  ['cpp', 'C++'],
+  ['ds', 'DSA']
 ];
 
 export const STUDY_STATUS = [
@@ -30,8 +30,7 @@ export function seed() {
     prefs: {
       theme: 'light',
       timeFmt: '12h',
-      defaultCalView: 'month',
-      langName: 'Japanese'
+      defaultCalView: 'month'
     },
     ev: [],
     importBatches: [],
@@ -42,10 +41,9 @@ export function seed() {
     tk: [],
     ll: {},
     lt: [],
-    langLog: [],
     ds: [],
     dg: 2,
-    lg: { ai: 45, py: 30, lang: 30 },
+    lg: { ai: 45, py: 30, cpp: 30 },
     gs: { 1: 'Push', 2: 'Pull', 3: 'Legs', 4: 'Push', 5: 'Pull', 6: 'Legs', 7: 'Rest' },
     gl: {},
     bm: {},

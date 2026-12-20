@@ -133,38 +133,11 @@ export function renderData() {
 
 export function bindDataEvents(rerender, onSignOut) {
   document.getElementById('load-starter').onclick = () => {
-    if (!confirm('Add starter VIT classes, learning curriculum topics, and sample goals to your workspace? (Existing data will be kept.)')) return;
-    const t0 = today();
+    if (!confirm('Add sample timetable slots so you can see the layout? You can edit or delete any slot.')) return;
     if (!db.tt.length) {
       db.tt.push(
-        { id: uid(), day: 1, s: '09:00', e: '09:50', sub: 'Operating Systems', fac: 'Faculty', room: 'SJT-304', inst: 'Bring lab notebook', tasks: '' },
-        { id: uid(), day: 1, s: '10:00', e: '10:50', sub: 'Machine Learning', fac: 'Faculty', room: 'SJT-412', inst: '', tasks: '' },
-        { id: uid(), day: 2, s: '09:00', e: '09:50', sub: 'Database Systems', fac: 'Faculty', room: 'TT-204', inst: '', tasks: '' },
-        { id: uid(), day: 3, s: '11:00', e: '12:40', sub: 'Operating Systems Lab', fac: 'Faculty', room: 'SJT-118', inst: 'Linux VM ready', tasks: '' },
-        { id: uid(), day: 4, s: '09:00', e: '09:50', sub: 'Machine Learning', fac: 'Faculty', room: 'SJT-412', inst: '', tasks: '' },
-        { id: uid(), day: 5, s: '10:00', e: '10:50', sub: 'Computer Networks', fac: 'Faculty', room: 'TT-310', inst: '', tasks: '' }
-      );
-    }
-    if (!db.lt.length) {
-      db.lt.push(
-        { id: uid(), tr: 'ai', t: 'Linear Algebra & Gradient Descent', sub: 'Math foundations', l: 'Topic', st: '', x: false },
-        { id: uid(), tr: 'ai', t: 'PyTorch Tensors & Autograd', sub: 'Deep Learning', l: 'Course', st: '', x: false },
-        { id: uid(), tr: 'py', t: 'Decorators, Generators & AsyncIO', sub: 'Core Python', l: 'Intermediate', st: '', x: false },
-        { id: uid(), tr: 'py', t: 'FastAPI / CLI Automation Project', sub: 'Build project', l: 'Project', st: '', x: false },
-        { id: uid(), tr: 'lang', t: 'JLPT N5 Core Kanji (100 chars)', sub: 'Daily 5 kanji', l: 'Kanji', st: '', x: false },
-        { id: uid(), tr: 'lang', t: 'Genki I Grammar & Listening', sub: 'Ch 1–6', l: 'Grammar', st: '', x: false }
-      );
-    }
-    if (!db.tk.length) {
-      db.tk.push(
-        { id: uid(), t: 'OS Digital Assignment 1', sub: 'Operating Systems', desc: 'Process scheduling & deadlocks', as: t0, due: addDays(t0, 2), pr: 2, est: 90, pg: 20, st: 'in_progress', subs: [{ t: 'Solve Q1-Q3', x: true }, { t: 'Export PDF', x: false }], attachments: [], notes: '' },
-        { id: uid(), t: 'ML Lab Exercise 2', sub: 'Machine Learning', desc: 'Linear regression from scratch', as: t0, due: addDays(t0, 5), pr: 2, est: 60, pg: 0, st: 'pending', subs: [], attachments: [], notes: '' }
-      );
-    }
-    if (!db.goals.length) {
-      db.goals.push(
-        { id: uid(), t: 'Solve 300 DSA Problems in 2027', cat: 'DSA', targetDate: '2027-12-31', notes: '2 problems/day + weekly revision', milestones: [{ t: 'First 50 problems', x: false }, { t: '150 problems', x: false }], pg: 0 },
-        { id: uid(), t: 'Ship 3 End-to-End AI/ML Projects', cat: 'AI/ML', targetDate: '2027-11-30', notes: 'PyTorch + Deployment', milestones: [], pg: 0 }
+        { id: uid(), day: 1, s: '09:00', e: '09:50', sub: 'Subject 1', fac: 'Faculty', room: 'Room', inst: '', tasks: '' },
+        { id: uid(), day: 2, s: '09:00', e: '09:50', sub: 'Subject 2', fac: 'Faculty', room: 'Room', inst: '', tasks: '' }
       );
     }
     save();
