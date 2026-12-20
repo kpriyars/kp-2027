@@ -1,0 +1,13 @@
+{
+  "name": "kp-2027",
+  "version": "1.0.0",
+  "description": "KP — Personal Workspace (2027)",
+  "private": true,
+  "scripts": {
+    "dev": "npx serve . -l 3000",
+    "test": "node tests/run-tests.mjs"
+  },
+  "dependencies": {
+    "pdf-parse": "^1.1.1"
+  }
+}
