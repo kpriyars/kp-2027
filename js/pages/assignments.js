@@ -1,8 +1,10 @@
 /* KP 2027 — Assignment & Deadline Manager */
 
 import { uid, esc, today, diffDays, opt, bar } from '../utils.js';
+import { S } from '../state.js';
 import { db, save } from '../db.js';
 import { subjectList } from './timetable.js';
+import { processMultipleFiles, parseAssignmentsText } from '../importer.js';
 
 export function rankTask(t) {
   if (t.st === 'submitted' || t.st === 'graded') return [8, 'Submitted / Graded'];
@@ -30,9 +32,36 @@ export function renderAssignments() {
     <div class="page-head">
       <div>
         <h1>Assignments & Deadlines</h1>
-        <div class="m">Connected to Calendar · Deadlines never auto-complete when overdue.</div>
+        <div class="m">Connected to Calendar & Today's Classes · Multi-image due date import supported.</div>
       </div>
     </div>
+
+    <h2>Import Due Dates (Multiple Screenshots, PDF, CSV or Text)</h2>
+    <p class="m">Upload multiple VTOP/LMS assignment screenshots or paste lines like <code>2027-02-18,DA-1 Neural Networks,AI/ML,Backprop lab</code>.</p>
+    <div class="row">
+      <input id="tk-files" type="file" multiple accept="image/*,.pdf,.csv,.txt">
+    </div>
+    <div id="tk-imp-status" class="m"></div>
+    <textarea id="tk-raw" placeholder="2027-02-18,DA-1 Report,Operating Systems&#10;25 Feb 2027 - Lab Record Submission"></textarea>
+    <div class="row"><button class="o" id="tk-parse-btn">Parse & Preview Due Dates</button></div>
+
+    ${(S.impA || []).length ? `
+      <div class="card-strong">
+        <h3>Review Extracted Due Dates (${S.impA.length})</h3>
+        ${S.impA.map((r, i) => `
+          <div class="row it">
+            <input type="date" value="${r.due}" data-impa-k="due" data-impa-i="${i}">
+            <input class="grow" value="${esc(r.t)}" data-impa-k="t" data-impa-i="${i}" placeholder="Assignment name">
+            <input value="${esc(r.sub || '')}" data-impa-k="sub" data-impa-i="${i}" placeholder="Subject" style="width:140px">
+            <button class="g" data-impa-rm="${i}">✕</button>
+          </div>
+        `).join('')}
+        <div class="row" style="margin-top:8px">
+          <button class="b" id="tk-imp-commit">Confirm & Import ${S.impA.length} Assignments</button>
+          <button class="g" id="tk-imp-clear">Clear</button>
+        </div>
+      </div>
+    ` : ''}
 
     <h2>New Assignment</h2>
     <div class="row">
@@ -101,6 +130,68 @@ export function renderAssignments() {
 }
 
 export function bindAssignmentsEvents(rerender) {
+  document.getElementById('tk-files').onchange = async e => {
+    const files = e.target.files;
+    if (!files?.length) return;
+    const status = document.getElementById('tk-imp-status');
+    try {
+      const res = await processMultipleFiles(files, 'assignments', msg => { status.textContent = msg; });
+      if (res.text) document.getElementById('tk-raw').value = res.text;
+      S.impA = res.items || [];
+      if (!S.impA.length) {
+        status.textContent = 'Extracted text shown above. Edit lines to include dates and click Parse & Preview.';
+      } else {
+        rerender();
+      }
+    } catch (err) {
+      status.textContent = err.message || 'Could not process files.';
+    }
+  };
+
+  document.getElementById('tk-parse-btn').onclick = () => {
+    S.impA = parseAssignmentsText(document.getElementById('tk-raw').value);
+    rerender();
+  };
+  document.querySelectorAll('[data-impa-k]').forEach(el => {
+    el.onchange = () => { S.impA[+el.dataset.impaI][el.dataset.impaK] = el.value; };
+  });
+  document.querySelectorAll('[data-impa-rm]').forEach(el => {
+    el.onclick = () => { S.impA.splice(+el.dataset.impaRm, 1); rerender(); };
+  });
+  const impCommit = document.getElementById('tk-imp-commit');
+  if (impCommit) {
+    impCommit.onclick = () => {
+      let n = 0;
+      (S.impA || []).forEach(r => {
+        if (!r.t) return;
+        if (!db.tk.some(x => x.due === r.due && x.t.toLowerCase() === r.t.toLowerCase())) {
+          db.tk.push({
+            id: uid(),
+            t: r.t.trim(),
+            sub: (r.sub || '').trim(),
+            desc: r.desc || '',
+            as: today(),
+            due: r.due || '',
+            pr: r.pr || 2,
+            est: 60,
+            pg: 0,
+            st: 'pending',
+            subs: [],
+            attachments: [],
+            notes: ''
+          });
+          n++;
+        }
+      });
+      S.impA = [];
+      save();
+      alert(`Imported ${n} assignments.`);
+      rerender();
+    };
+  }
+  const impClear = document.getElementById('tk-imp-clear');
+  if (impClear) impClear.onclick = () => { S.impA = []; rerender(); };
+
   document.getElementById('tk-add').onclick = () => {
     const t = document.getElementById('tk-title').value.trim();
     if (!t) return;

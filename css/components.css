@@ -1,11 +1,12 @@
-/* KP 2027 — Calendar, Heatmap, Progress, Auth & Component Styles */
+/* KP 2027 — Calendar, Heatmap, Dropzone, Chips, Auth & Components */
 
 /* Progress Bar */
 .bar {
   height: 6px;
   background: var(--surface-2);
-  border: 1px solid var(--border);
-  margin: 4px 0;
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 6px 0;
 }
 
 .bar b {
@@ -15,13 +16,15 @@
   transition: width 0.2s ease;
 }
 
-/* Monochromatic Badges */
+/* Monochromatic Badges & Quick Chips */
 .tag {
   display: inline-block;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
+  font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  padding: 1px 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
   border: 1px solid var(--border-strong);
   color: var(--ink);
 }
@@ -41,6 +44,64 @@
   color: var(--muted);
 }
 
+.chip {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font: inherit;
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: var(--ink);
+  background: var(--surface-2);
+}
+
+/* Multi-Image Dropzone & Queue */
+.dropzone {
+  border: 1.5px dashed var(--border-med);
+  border-radius: 10px;
+  padding: 20px;
+  text-align: center;
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.dropzone:hover,
+.dropzone.drag {
+  border-color: var(--ink);
+  background: var(--surface-2);
+}
+
+.thumb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.thumb-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px;
+  background: var(--bg);
+  font-size: 0.74rem;
+}
+
+.thumb-card img {
+  width: 100%;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 4px;
+  filter: grayscale(100%);
+  display: block;
+  margin-bottom: 4px;
+}
+
 /* Calendar Grids */
 .g7 {
   display: grid;
@@ -48,6 +109,8 @@
   gap: 1px;
   background: var(--border);
   border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
 }
 
 .g7 > div {
@@ -56,8 +119,8 @@
 
 .cal-head {
   text-align: center;
-  padding: 6px 4px;
-  font-size: 0.75rem;
+  padding: 8px 4px;
+  font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--muted);
@@ -65,14 +128,14 @@
 }
 
 .cell {
-  min-height: 88px;
-  padding: 5px;
+  min-height: 92px;
+  padding: 6px;
   font-size: 0.75rem;
   cursor: pointer;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .cell:hover {
@@ -92,17 +155,18 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  padding: 1px 3px;
+  padding: 2px 5px;
   border-left: 2px solid var(--ink);
   background: var(--surface);
+  border-radius: 2px;
   font-size: 0.71rem;
 }
 
 /* Annual Calendar */
 .yr {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 16px;
 }
 
 .mini {
@@ -110,12 +174,13 @@
   grid-template-columns: repeat(7, 1fr);
   gap: 1px;
   text-align: center;
-  margin-top: 4px;
+  margin-top: 6px;
 }
 
 .mini button {
   height: 30px;
   border: 0;
+  border-radius: 4px;
   background: none;
   color: inherit;
   font-size: 0.68rem;
@@ -145,13 +210,14 @@
   grid-template-rows: repeat(7, 12px);
   grid-auto-flow: column;
   grid-auto-columns: 12px;
-  gap: 2px;
+  gap: 3px;
   overflow-x: auto;
   padding-bottom: 8px;
 }
 
 .heat i {
   display: block;
+  border-radius: 2px;
   background: var(--surface);
   border: 1px solid var(--border);
 }
@@ -165,13 +231,14 @@
 /* Gym 28-day Attendance */
 .att {
   display: flex;
-  gap: 4px;
+  gap: 5px;
   flex-wrap: wrap;
 }
 
 .att i {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
   border: 1px solid var(--border-strong);
   display: inline-block;
 }
@@ -183,15 +250,17 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: var(--bg);
+  background: var(--bg-subtle);
 }
 
 .auth-box {
   width: 100%;
   max-width: 420px;
-  border: 1px solid var(--border-strong);
-  padding: 32px 28px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 36px 30px;
   background: var(--bg);
+  box-shadow: var(--shadow);
 }
 
 .auth-logo {
@@ -202,7 +271,7 @@
 }
 
 .auth-sub {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
@@ -217,7 +286,7 @@
 }
 
 .auth-field label {
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--muted);
@@ -225,12 +294,14 @@
 
 /* Notice / Alert Box (Strict Monochrome) */
 .notice {
-  border: 1px solid var(--border-strong);
-  border-left: 4px solid var(--border-strong);
-  background: var(--surface);
-  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--ink);
+  border-radius: 8px;
+  background: var(--bg);
+  padding: 12px 16px;
   margin: 10px 0;
   font-size: 0.88rem;
+  box-shadow: var(--shadow);
 }
 
 /* Tabs */
@@ -238,5 +309,5 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin: 10px 0 16px;
+  margin: 10px 0 18px;
 }

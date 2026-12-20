@@ -1,9 +1,9 @@
 /* KP 2027 — Academic Calendar Importer, Data Backup, CSV/JSON Export, Notifications & Settings */
 
-import { esc, today, CATS, opt, csvString, downloadFile } from '../utils.js';
+import { esc, today, addDays, uid, CATS, opt, csvString, downloadFile } from '../utils.js';
 import { S, seed } from '../state.js';
 import { db, save, replaceDb, authSignOut, pushWorkspace } from '../db.js';
-import { processUploadedFile, parseTextLines, isDuplicateEvent, commitImportedEvents } from '../importer.js';
+import { processMultipleFiles, parseTextLines, isDuplicateEvent, commitImportedEvents } from '../importer.js';
 
 export function renderData() {
   const perm = 'Notification' in window ? Notification.permission : 'unsupported';
@@ -13,20 +13,48 @@ export function renderData() {
     <div class="page-head">
       <div>
         <h1>Data, Import & Settings</h1>
-        <div class="m">Academic calendar import, CSV/JSON backups, notifications & preferences.</div>
+        <div class="m">Multi-file academic calendar import, starter preset, CSV/JSON backups & notifications.</div>
       </div>
     </div>
 
+    <h2>Quick-Start Workspace</h2>
+    <p class="m">Populate sample VIT classes, AI/ML, Python, Japanese & DSA curriculum topics, and sample goals so you can start immediately and customize.</p>
+    <div class="row">
+      <button class="o" id="load-starter">Load Starter VIT 2027 Workspace</button>
+    </div>
+
     <h2>Academic Calendar Import (VIT Vellore · Jan–May & Jun–Dec 2027)</h2>
-    <p class="m">Upload a PDF, image (PNG/JPG), ICS, CSV, or TXT file—or paste lines below. Personal events and tasks are always preserved.</p>
+    <p class="m">Drop or select all 5+ calendar images, PDFs, ICS, or CSV files at once (or add them one by one). Personal events and tasks are always preserved.</p>
     <div class="row">
       <input id="imp-label" class="grow" value="${esc(S.impLabel)}" placeholder="Batch label (e.g. VIT Jan–May 2027)">
-      <input id="imp-file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.ics,.csv,.txt">
     </div>
+    <div class="dropzone" id="imp-drop">
+      <div><b>Drop 5+ Academic Calendar Images / PDFs here</b> or click to browse</div>
+      <div class="m">Supports PNG, JPG, WEBP, PDF, ICS, CSV, TXT · Add more files anytime</div>
+      <input id="imp-file" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.ics,.csv,.txt" hidden>
+    </div>
+    ${(S.impFiles || []).length ? `
+      <div class="thumb-grid">
+        ${S.impFiles.map((f, idx) => `
+          <div class="thumb-card">
+            ${f.preview ? `<img src="${f.preview}" alt="${esc(f.name)}">` : `<div class="m" style="height:72px;display:flex;align-items:center;justify-content:center">${esc(f.name.split('.').pop().toUpperCase())}</div>`}
+            <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>${esc(f.name)}</b></div>
+            <div class="row between" style="margin:2px 0 0">
+              <span class="m">${esc(f.status)}</span>
+              <button class="g" style="padding:0 4px" data-q-rm="${idx}">✕</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="row">
+        <button class="b" id="imp-run-queue">Scan & Extract All (${S.impFiles.length} file${S.impFiles.length > 1 ? 's' : ''})</button>
+        <button class="g" id="imp-clear-queue">Clear Queue</button>
+      </div>
+    ` : ''}
     <div id="imp-status" class="m"></div>
-    <textarea id="imp-raw" placeholder="Or paste lines here:&#10;2027-02-22,CAT-I Begins,Exam,Continuous Assessment Test I&#10;2027-04-14,Tamil New Year,Holiday,Holiday"></textarea>
+    <textarea id="imp-raw" placeholder="Extracted text appears here (or paste lines directly):&#10;2027-02-22,CAT-I Begins,Exam,Continuous Assessment Test I&#10;14 Apr 2027 - Tamil New Year"></textarea>
     <div class="row">
-      <button class="o" id="imp-parse-btn">Parse & Preview</button>
+      <button class="o" id="imp-parse-btn">Parse & Preview Text</button>
     </div>
 
     ${S.imp.length ? `
@@ -104,26 +132,96 @@ export function renderData() {
 }
 
 export function bindDataEvents(rerender, onSignOut) {
+  document.getElementById('load-starter').onclick = () => {
+    if (!confirm('Add starter VIT classes, learning curriculum topics, and sample goals to your workspace? (Existing data will be kept.)')) return;
+    const t0 = today();
+    if (!db.tt.length) {
+      db.tt.push(
+        { id: uid(), day: 1, s: '09:00', e: '09:50', sub: 'Operating Systems', fac: 'Faculty', room: 'SJT-304', inst: 'Bring lab notebook', tasks: '' },
+        { id: uid(), day: 1, s: '10:00', e: '10:50', sub: 'Machine Learning', fac: 'Faculty', room: 'SJT-412', inst: '', tasks: '' },
+        { id: uid(), day: 2, s: '09:00', e: '09:50', sub: 'Database Systems', fac: 'Faculty', room: 'TT-204', inst: '', tasks: '' },
+        { id: uid(), day: 3, s: '11:00', e: '12:40', sub: 'Operating Systems Lab', fac: 'Faculty', room: 'SJT-118', inst: 'Linux VM ready', tasks: '' },
+        { id: uid(), day: 4, s: '09:00', e: '09:50', sub: 'Machine Learning', fac: 'Faculty', room: 'SJT-412', inst: '', tasks: '' },
+        { id: uid(), day: 5, s: '10:00', e: '10:50', sub: 'Computer Networks', fac: 'Faculty', room: 'TT-310', inst: '', tasks: '' }
+      );
+    }
+    if (!db.lt.length) {
+      db.lt.push(
+        { id: uid(), tr: 'ai', t: 'Linear Algebra & Gradient Descent', sub: 'Math foundations', l: 'Topic', st: '', x: false },
+        { id: uid(), tr: 'ai', t: 'PyTorch Tensors & Autograd', sub: 'Deep Learning', l: 'Course', st: '', x: false },
+        { id: uid(), tr: 'py', t: 'Decorators, Generators & AsyncIO', sub: 'Core Python', l: 'Intermediate', st: '', x: false },
+        { id: uid(), tr: 'py', t: 'FastAPI / CLI Automation Project', sub: 'Build project', l: 'Project', st: '', x: false },
+        { id: uid(), tr: 'lang', t: 'JLPT N5 Core Kanji (100 chars)', sub: 'Daily 5 kanji', l: 'Kanji', st: '', x: false },
+        { id: uid(), tr: 'lang', t: 'Genki I Grammar & Listening', sub: 'Ch 1–6', l: 'Grammar', st: '', x: false }
+      );
+    }
+    if (!db.tk.length) {
+      db.tk.push(
+        { id: uid(), t: 'OS Digital Assignment 1', sub: 'Operating Systems', desc: 'Process scheduling & deadlocks', as: t0, due: addDays(t0, 2), pr: 2, est: 90, pg: 20, st: 'in_progress', subs: [{ t: 'Solve Q1-Q3', x: true }, { t: 'Export PDF', x: false }], attachments: [], notes: '' },
+        { id: uid(), t: 'ML Lab Exercise 2', sub: 'Machine Learning', desc: 'Linear regression from scratch', as: t0, due: addDays(t0, 5), pr: 2, est: 60, pg: 0, st: 'pending', subs: [], attachments: [], notes: '' }
+      );
+    }
+    if (!db.goals.length) {
+      db.goals.push(
+        { id: uid(), t: 'Solve 300 DSA Problems in 2027', cat: 'DSA', targetDate: '2027-12-31', notes: '2 problems/day + weekly revision', milestones: [{ t: 'First 50 problems', x: false }, { t: '150 problems', x: false }], pg: 0 },
+        { id: uid(), t: 'Ship 3 End-to-End AI/ML Projects', cat: 'AI/ML', targetDate: '2027-11-30', notes: 'PyTorch + Deployment', milestones: [], pg: 0 }
+      );
+    }
+    save();
+    rerender();
+  };
+
   document.getElementById('imp-label').onchange = e => { S.impLabel = e.target.value; };
 
-  document.getElementById('imp-file').onchange = async e => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const status = document.getElementById('imp-status');
-    status.textContent = `Processing ${file.name}…`;
-    try {
-      const res = await processUploadedFile(file, msg => { status.textContent = msg; });
-      if (res.text) document.getElementById('imp-raw').value = res.text;
-      S.imp = res.events || [];
-      if (!S.imp.length) {
-        status.textContent = 'No structured dates detected automatically. Edit or paste lines above and click Parse & Preview.';
-      } else {
-        rerender();
-      }
-    } catch (err) {
-      status.textContent = err.message || 'Could not process file.';
-    }
+  const drop = document.getElementById('imp-drop');
+  const fileIn = document.getElementById('imp-file');
+  const queueFiles = files => {
+    Array.from(files || []).forEach(file => {
+      const isImg = /^image\//i.test(file.type) || /\.(png|jpe?g|webp)$/i.test(file.name);
+      S.impFiles.push({
+        file,
+        name: file.name,
+        status: 'Queued',
+        preview: isImg ? URL.createObjectURL(file) : ''
+      });
+    });
+    rerender();
   };
+
+  drop.onclick = () => fileIn.click();
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
+  drop.ondragleave = () => drop.classList.remove('drag');
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); queueFiles(e.dataTransfer.files); };
+  fileIn.onchange = e => queueFiles(e.target.files);
+
+  document.querySelectorAll('[data-q-rm]').forEach(el => {
+    el.onclick = () => { S.impFiles.splice(+el.dataset.qRm, 1); rerender(); };
+  });
+  const clearQ = document.getElementById('imp-clear-queue');
+  if (clearQ) clearQ.onclick = () => { S.impFiles = []; rerender(); };
+
+  const runQ = document.getElementById('imp-run-queue');
+  if (runQ) {
+    runQ.onclick = async () => {
+      const status = document.getElementById('imp-status');
+      const rawEl = document.getElementById('imp-raw');
+      const files = S.impFiles.map(x => x.file);
+      status.textContent = `Scanning ${files.length} file(s)…`;
+      try {
+        const res = await processMultipleFiles(files, 'calendar', msg => { status.textContent = msg; });
+        if (res.text) rawEl.value = res.text;
+        S.imp = res.items || [];
+        S.impFiles.forEach(x => { x.status = 'Scanned'; });
+        if (!S.imp.length) {
+          status.textContent = 'Text extracted above. Edit lines if needed and click Parse & Preview Text.';
+        } else {
+          rerender();
+        }
+      } catch (err) {
+        status.textContent = err.message || 'Could not process files.';
+      }
+    };
+  }
 
   document.getElementById('imp-parse-btn').onclick = () => {
     const raw = document.getElementById('imp-raw').value;

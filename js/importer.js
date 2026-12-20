@@ -23,18 +23,24 @@ export function inferCategory(text) {
   return 'College';
 }
 
-export function normalizeDate(raw) {
+export function normalizeDate(raw, defaultYear = '2027') {
   if (!raw) return null;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
-  let m = raw.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
-  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
-  m = raw.match(/^(\d{1,2})[\s-]+([A-Za-z]+)[\s,-]+(\d{4})$/);
-  if (m && MONTHS[m[2].toLowerCase()]) {
-    return `${m[3]}-${MONTHS[m[2].toLowerCase()]}-${m[1].padStart(2, '0')}`;
+  const s = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  let m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
+  if (m) {
+    const yr = m[3].length === 2 ? `20${m[3]}` : m[3];
+    return `${yr}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
   }
-  m = raw.match(/^([A-Za-z]+)[\s]+(\d{1,2})[\s,]+(\d{4})$/);
+  m = s.match(/^(\d{1,2})[\s-]+([A-Za-z]+)(?:[\s,-]+(\d{2,4}))?$/);
+  if (m && MONTHS[m[2].toLowerCase()]) {
+    const yr = m[3] ? (m[3].length === 2 ? `20${m[3]}` : m[3]) : defaultYear;
+    return `${yr}-${MONTHS[m[2].toLowerCase()]}-${m[1].padStart(2, '0')}`;
+  }
+  m = s.match(/^([A-Za-z]+)[\s]+(\d{1,2})(?:[\s,]+(\d{2,4}))?$/);
   if (m && MONTHS[m[1].toLowerCase()]) {
-    return `${m[3]}-${MONTHS[m[1].toLowerCase()]}-${m[2].padStart(2, '0')}`;
+    const yr = m[3] ? (m[3].length === 2 ? `20${m[3]}` : m[3]) : defaultYear;
+    return `${yr}-${MONTHS[m[1].toLowerCase()]}-${m[2].padStart(2, '0')}`;
   }
   return null;
 }
@@ -58,10 +64,9 @@ export function parseICS(text) {
 export function parseTextLines(text) {
   const lines = (text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const out = [];
-  const dateRx = /(\d{4}-\d{2}-\d{2}|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}|\d{1,2}[\s-]+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[\s,-]+\d{4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[\s]+\d{1,2}[\s,]+\d{4})/i;
+  const dateRx = /(\d{4}-\d{2}-\d{2}|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{1,2}[\s-]+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*(?:[\s,-]+\d{2,4})?|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[\s]+\d{1,2}(?:[\s,]+\d{2,4})?)/i;
 
   for (const line of lines) {
-    // CSV format: YYYY-MM-DD,Title,Category,Original
     if (/^\d{4}-\d{2}-\d{2},/.test(line)) {
       const [d, t, c, ...o] = line.split(',');
       const title = (t || '').trim();
@@ -75,7 +80,7 @@ export function parseTextLines(text) {
     const d = normalizeDate(match[1]);
     if (!d) continue;
     const rest = line.replace(match[0], '').replace(/^[\s,:\-–—|]+/, '').trim();
-    if (!rest) continue;
+    if (!rest || rest.length < 2) continue;
     out.push({ d, t: rest.slice(0, 120), c: inferCategory(rest), o: line });
   }
   return out;
@@ -170,3 +175,101 @@ export function commitImportedEvents(label) {
   save();
   return { imported, skipped };
 }
+
+const DAY_NAMES = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+function to24h(timeStr, ampm) {
+  let [h, m] = timeStr.split(':').map(Number);
+  if (ampm) {
+    const ap = ampm.toUpperCase();
+    if (ap === 'PM' && h < 12) h += 12;
+    if (ap === 'AM' && h === 12) h = 0;
+  }
+  return `${String(h).padStart(2, '0')}:${String(m || 0).padStart(2, '0')}`;
+}
+
+export function parseTimetableText(text) {
+  const lines = (text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const out = [];
+  for (const line of lines) {
+    // 1. Strict CSV: Mon,09:00,09:50,Subject,Faculty,Room
+    const parts = line.split(',').map(x => x.trim());
+    const dIdxCsv = DAY_NAMES.indexOf((parts[0] || '').slice(0, 3).toLowerCase());
+    if (dIdxCsv >= 0 && /^\d{1,2}:\d{2}$/.test(parts[1] || '') && parts[3]) {
+      out.push({
+        day: dIdxCsv + 1,
+        s: parts[1].padStart(5, '0'),
+        e: (parts[2] || '').padStart(5, '0') || parts[1].padStart(5, '0'),
+        sub: parts[3],
+        fac: parts[4] || '',
+        room: parts[5] || ''
+      });
+      continue;
+    }
+
+    // 2. OCR / Freeform: "Mon 09:00 - 09:50 Operating Systems AB1-204"
+    const dayMatch = line.match(/\b(mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)\b/i);
+    const timeMatch = line.match(/(\d{1,2}:\d{2})\s*(AM|PM)?\s*(?:-|–|to)\s*(\d{1,2}:\d{2})\s*(AM|PM)?/i);
+    if (dayMatch && timeMatch) {
+      const day = DAY_NAMES.indexOf(dayMatch[1].slice(0, 3).toLowerCase()) + 1;
+      const s = to24h(timeMatch[1], timeMatch[2] || timeMatch[4]);
+      const e = to24h(timeMatch[3], timeMatch[4] || timeMatch[2]);
+      let rest = line
+        .replace(dayMatch[0], '')
+        .replace(timeMatch[0], '')
+        .replace(/^[\s,:\-–—|]+/, '')
+        .trim();
+      if (!rest) rest = 'Class';
+      const roomMatch = rest.match(/\b([A-Z]{2,4}[-\s]?\d{2,4}[A-Z]?)\b/);
+      const room = roomMatch ? roomMatch[1] : '';
+      if (room) rest = rest.replace(roomMatch[0], '').trim();
+      out.push({ day, s, e, sub: rest.slice(0, 80), fac: '', room });
+    }
+  }
+  return out;
+}
+
+export function parseAssignmentsText(text) {
+  const lines = (text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const out = [];
+  const dateRx = /(\d{4}-\d{2}-\d{2}|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}|\d{1,2}[\s-]+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[\s,-]+\d{4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[\s]+\d{1,2}[\s,]+\d{4})/i;
+
+  for (const line of lines) {
+    if (/^\d{4}-\d{2}-\d{2},/.test(line)) {
+      const [due, t, sub, desc] = line.split(',').map(x => x.trim());
+      if (t) out.push({ due, t, sub: sub || '', desc: desc || '', pr: 2 });
+      continue;
+    }
+    const match = line.match(dateRx);
+    if (!match) continue;
+    const due = normalizeDate(match[1]);
+    if (!due) continue;
+    const rest = line.replace(match[0], '').replace(/^[\s,:\-–—|]+/, '').trim();
+    if (!rest) continue;
+    out.push({ due, t: rest.slice(0, 100), sub: '', desc: line, pr: 2 });
+  }
+  return out;
+}
+
+export async function processMultipleFiles(fileList, mode, onProgress) {
+  const files = Array.from(fileList || []);
+  const allText = [];
+  const allItems = [];
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    if (onProgress) onProgress(`Processing file ${i + 1} of ${files.length}: ${file.name}…`);
+    const res = await processUploadedFile(file, msg => {
+      if (onProgress) onProgress(`[${i + 1}/${files.length} ${file.name}] ${msg}`);
+    });
+    if (res.text) allText.push(res.text);
+    if (mode === 'calendar') {
+      allItems.push(...(res.events || []));
+    } else if (mode === 'timetable') {
+      allItems.push(...parseTimetableText(res.text || ''));
+    } else if (mode === 'assignments') {
+      allItems.push(...parseAssignmentsText(res.text || ''));
+    }
+  }
+  return { text: allText.join('\n'), items: allItems };
+}
+
